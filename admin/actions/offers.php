@@ -1,0 +1,102 @@
+<?php 
+session_start();
+include_once("../crudop/crud.php");
+include_once("../crudop/securityHelpers.php");
+$crud = new Crud();
+$tableName = 'tbl_home_offers';
+
+extract($_POST);
+
+$altName     = isset($altName) ? stringsantize($altName) : '';
+$title       = isset($title) ? stringsantize($title) :'';
+$old_image   = isset($old_image) ? $old_image : '';
+$hdn_id      = isset($hdn_id) ? $hdn_id : '';
+
+$randomId  = generate_secure_string(20);
+$image = '';
+$image_targetDir = "../uploads/home/";
+
+if(isset($_FILES['image'])) {
+    $imagefileName = basename($_FILES["image"]["name"]);
+    $targetimageFilePath = $image_targetDir.$randomId. "image".$imagefileName;
+    if(move_uploaded_file($_FILES["image"]["tmp_name"], $targetimageFilePath)) {
+        $image = $targetimageFilePath;
+        if ($_POST['action'] == 'update') {
+            unlink($old_image);
+        }
+    }
+} else {
+    $image = $old_image;
+}
+
+/*--------------------------------------------------------------
+                        Display Data
+--------------------------------------------------------------*/
+if(isset($_POST['action']) && $_POST['action'] == 'show') {
+
+    $Offers_Qry = "SELECT * FROM ".$tableName." ORDER BY ID DESC";
+    $Offers_Data = $crud->getData($Offers_Qry);
+
+    $response = array(
+        "draw" => 1,
+        "recordsTotal" => count($Offers_Data),
+        "data" => $Offers_Data
+    );
+
+    echo json_encode($response);
+}
+
+/*--------------------------------------------------------------
+                        Save Data
+--------------------------------------------------------------*/
+if(isset($_POST['action']) && $_POST['action'] == 'save') {
+
+    $query = "INSERT INTO $tableName (IMAGE, ALT_NAME, TITLE, RANDOM_ID) VALUES (?, ? ,? ,?)";
+    $result = $crud->execute($query, 'ssss', [$image, $altName, $title, $randomId]);
+
+    if ($result) {
+        echo 'true';
+    } else {
+        echo 'false';
+    }
+}
+
+/*--------------------------------------------------------------
+                        Update Data
+--------------------------------------------------------------*/
+if(isset($_POST['action']) && $_POST['action'] == 'update') {
+    
+    $Service_Qry = "UPDATE ".$tableName." SET IMAGE = ? , ALT_NAME = ? ,TITLE = ? WHERE RANDOM_ID = ?";
+   
+    $Service_Data = $crud->execute($Service_Qry, 'ssss',[$image, $altName, $title, $hdn_id]);
+
+    if ($Service_Data) {
+        echo 'true';
+    } else {
+        echo 'false';
+    }
+}
+
+/*--------------------------------------------------------------
+                        Delete Data
+--------------------------------------------------------------*/
+if(isset($_POST['action']) && $_POST['action'] == 'delete') {
+
+    $id        = $_POST['id'];
+    $imagePath = $_POST['image'];
+
+    $RemovedImage = false;
+    if (file_exists($imagePath)) {
+        $RemovedImage = unlink($imagePath);
+    }
+
+    $Del_Data = $crud->delete($id, $tableName);
+
+    if ($Del_Data && $RemovedImage ) {
+        echo 'true';
+    } else {
+        echo 'false';
+    }
+}
+
+?>
